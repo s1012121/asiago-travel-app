@@ -23,6 +23,12 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { COUNTRIES, COUNTRY_LIST } from './data/countries.js'
+import {
+  initPurchases,
+  isProUnlocked,
+  purchaseLifetimePro,
+  restoreProPurchases,
+} from './services/purchaseService.js'
 
 const VALID_PROMO_CODES = ['ASIAGO888', 'ASIAGO2027', 'VIP888']
 
@@ -45,7 +51,7 @@ export default function App() {
 
   const [isPro, setIsPro] = useState(() => {
     try {
-      return window.localStorage.getItem(STORAGE_PRO) === 'true'
+      return window.localStorage.getItem(STORAGE_PRO) === 'true' || isProUnlocked()
     } catch {
       return false
     }
@@ -98,6 +104,7 @@ export default function App() {
   const [speakingId, setSpeakingId] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
   const [showPaywall, setShowPaywall] = useState(false)
+  const [isPurchasing, setIsPurchasing] = useState(false)
   const [promoInput, setPromoInput] = useState('')
   const [bigCardItem, setBigCardItem] = useState(null)
   const [failedImages, setFailedImages] = useState({})
@@ -116,6 +123,15 @@ export default function App() {
     toneTip: '',
     image: '',
   })
+
+  // App 啟動時初始化 RevenueCat 並同步已購買狀態
+  useEffect(() => {
+    initPurchases().then(() => {
+      if (isProUnlocked()) {
+        setIsPro(true)
+      }
+    })
+  }, [])
 
   useEffect(() => {
     try {
@@ -295,6 +311,38 @@ export default function App() {
     notify('已刪除該筆自訂單字')
   }
 
+  async function handleBuyPro() {
+    if (isPurchasing) return
+    setIsPurchasing(true)
+    try {
+      const result = await purchaseLifetimePro()
+      if (result.success) {
+        setIsPro(true)
+        setShowPaywall(false)
+        notify('🎉 購買成功！已永久解鎖三國全部詞庫與大圖點餐')
+      } else if (!result.cancelled && result.message) {
+        notify(result.message)
+      }
+    } finally {
+      setIsPurchasing(false)
+    }
+  }
+
+  async function handleRestorePurchases() {
+    if (isPurchasing) return
+    setIsPurchasing(true)
+    try {
+      const result = await restoreProPurchases()
+      if (result.success) {
+        setIsPro(true)
+        setShowPaywall(false)
+      }
+      notify(result.message)
+    } finally {
+      setIsPurchasing(false)
+    }
+  }
+
   function handleUnlockPromo(e) {
     e.preventDefault()
     const code = promoInput.trim().toUpperCase()
@@ -304,7 +352,7 @@ export default function App() {
       setPromoInput('')
       notify('🎉 開通成功！已解鎖三國全部詞庫與大圖點餐')
     } else {
-      notify('開通碼不正確，測試請輸入 ASIAGO888')
+      notify('開通碼不正確，請重新確認')
     }
   }
 
@@ -654,7 +702,7 @@ export default function App() {
                           className={`grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br text-white shadow-md ring-4 transition active:scale-90 ${
                             locked
                               ? 'from-stone-400 to-stone-500 ring-stone-200'
-                              : `${theme.speakBtn} ${isSpeaking ? 'scale-105' : ''}`
+                              : `${theme.speakBtn}${isSpeaking ? 'scale-105' : ''}`
                           }`}
                         >
                           {locked ? <Lock size={18} /> : <Volume2 size={20} strokeWidth={2.3} />}
@@ -687,280 +735,4 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => (locked ? setShowPaywall(true) : setBigCardItem(item))}
-                          className={`font-bold hover:underline ${theme.primaryText}`}
-                        >
-                          秀大字卡
-                        </button>
-                        <a
-                          href={googleTranslateUrl(item.native)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-0.5 font-semibold text-[#6B6256] hover:underline"
-                        >
-                          翻譯
-                          <ExternalLink size={10} />
-                        </a>
-                      </div>
-                    </div>
-                  </article>
-                )
-              })
-            )}
-          </main>
-        </>
-      ) : (
-        /* 分頁二：文化禁忌與打包清單（三國全免費開放，適合社群分享導流） */
-        <main className="space-y-5 px-4 pt-4">
-          <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <ShieldAlert size={18} className="text-amber-700" />
-              <h2 className={`text-base font-bold ${theme.primaryText}`}>{country.name}文化與旅遊避雷須知</h2>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {country.cultureHighlights.map((item) => (
-                <div
-                  key={item.badge}
-                  className={`rounded-2xl border p-2.5 text-center shadow-sm ${theme.cardBorder}`}
-                >
-                  <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                    {item.badge}
-                  </span>
-                  <p className="mt-1.5 text-[11px] leading-4 font-bold text-[#1E2933]">{item.title}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className={`space-y-2 rounded-2xl border p-4 text-xs leading-6 text-[#4F473E] shadow-sm ${theme.cardBorder}`}>
-              {country.cultureNotes.map((note) => (
-                <p key={note}>• {note}</p>
-              ))}
-            </div>
-          </section>
-
-          <section className="space-y-2.5">
-            <div className="flex items-center gap-2">
-              <Luggage size={18} className="text-amber-700" />
-              <h2 className={`text-base font-bold ${theme.primaryText}`}>
-                {country.name}行前打包清單（已完成 {checkedCountInCountry}/{country.packing.length}）
-              </h2>
-            </div>
-
-            <div className="space-y-2">
-              {country.packing.map((item) => {
-                const checked = checkedPacking.includes(item.id)
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => togglePacking(item.id)}
-                    className={`flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left shadow-sm transition active:scale-[0.99] ${theme.cardBorder}`}
-                  >
-                    <span
-                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${
-                        checked
-                          ? 'border-[#1E2933] bg-[#1E2933] text-white'
-                          : 'border-[#C7B9A5] bg-white text-transparent'
-                      }`}
-                    >
-                      <Check size={13} strokeWidth={3} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-xs font-bold ${
-                          checked ? 'text-[#8C8173] line-through' : 'text-[#1E2933]'
-                        }`}
-                      >
-                        {item.icon} {item.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-[#756B5E]">{item.note}</p>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-        </main>
-      )}
-
-      {/* 全螢幕「給老闆看」大字卡＋美食大圖彈窗 */}
-      {bigCardItem ? (
-        <div
-          onClick={() => setBigCardItem(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-sm overflow-hidden rounded-3xl border shadow-2xl ${theme.cardBorder}`}
-          >
-            {bigCardItem.image && !failedImages[bigCardItem.id] ? (
-              <div className="relative h-56 w-full bg-black/10">
-                <img src={bigCardItem.image} alt={bigCardItem.zh} className="h-full w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setBigCardItem(null)}
-                  aria-label="關閉大字卡"
-                  className="absolute top-3 right-3 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            ) : (
-              <div className="flex justify-end px-4 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setBigCardItem(null)}
-                  aria-label="關閉大字卡"
-                  className="grid h-8 w-8 place-items-center rounded-full bg-black/10 text-[#1E2933]"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            )}
-
-            <div className="p-6 text-center">
-              <span className="rounded-full bg-black/5 px-3 py-1 text-xs font-bold text-[#6B6256]">
-                請直接將此畫面出示給當地店員或司機
-              </span>
-              <h3 className={`mt-4 text-4xl leading-snug font-extrabold ${theme.primaryText}`}>
-                {bigCardItem.native}
-              </h3>
-              <p className="mt-2 text-base font-bold text-[#1E2933]">{bigCardItem.zh}</p>
-              <p className="mt-1 text-xs font-semibold text-[#756B5E]">
-                {bigCardItem.sub} · 諧音：{bigCardItem.homophone}
-              </p>
-
-              <div className="mt-5 grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => speakWord(bigCardItem)}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-bold active:scale-95 ${theme.primaryBtn}`}
-                >
-                  <Volume2 size={16} />
-                  播放語音
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBigCardItem(null)}
-                  className="rounded-xl border border-black/15 bg-white py-3 text-xs font-bold text-[#1E2933]"
-                >
-                  返回列表
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* AsiaGo Pro 付費解鎖視窗（支援網頁開通碼＋未來串接 App 內購） */}
-      {showPaywall ? (
-        <div
-          onClick={() => setShowPaywall(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm overflow-hidden rounded-3xl border border-amber-200 bg-[#FCF9F3] shadow-2xl"
-          >
-            <div className="bg-gradient-to-r from-[#183D2D] via-[#1B364A] to-[#691E26] p-5 text-white">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/20 px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                  <Sparkles size={12} />
-                  AsiaGo 亞洲全境通關包
-                </span>
-                <button type="button" onClick={() => setShowPaywall(false)} className="text-white/80">
-                  <X size={18} />
-                </button>
-              </div>
-              <h3 className="mt-2 text-xl font-extrabold">一次買斷解鎖 🇻🇳 🇹🇭 🇯🇵 三國</h3>
-              <p className="mt-1 text-xs text-white/80">終身使用・無月費訂閱・未來新增韓國免費升級</p>
-            </div>
-
-            <div className="space-y-4 p-5">
-              <ul className="space-y-2 text-xs text-[#2C353D]">
-                <li className="flex items-center gap-2">
-                  <Check size={15} className="shrink-0 text-emerald-700" />
-                  <span>解鎖越南、泰國、日本全情境道地口語與避雷句</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check size={15} className="shrink-0 text-emerald-700" />
-                  <span>開放所有必吃美食實拍大圖與「給老闆看大字卡」</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check size={15} className="shrink-0 text-emerald-700" />
-                  <span>無限量新增個人旅遊筆記單字與發音</span>
-                </li>
-              </ul>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsPro(true)
-                  setShowPaywall(false)
-                  notify('🎉 測試解鎖成功！上架後此按鈕將串接 Apple / Google 內購')
-                }}
-                className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 py-3 text-sm font-extrabold text-[#1E2933] shadow-md transition active:scale-95"
-              >
-                NT$ 150 終身買斷（點此測試解鎖）
-              </button>
-
-              <form onSubmit={handleUnlockPromo} className="border-t border-black/10 pt-3">
-                <label className="flex items-center gap-1 text-[11px] font-bold text-[#6B6256]">
-                  <KeyRound size={12} />
-                  已有開通碼？（網頁測試碼：ASIAGO888）
-                </label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value)}
-                    placeholder="輸入開通密碼"
-                    className="flex-1 rounded-xl border border-black/15 bg-white px-3 py-2 text-xs uppercase outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#1E2933] px-3.5 py-2 text-xs font-bold text-white"
-                  >
-                    <Unlock size={12} />
-                    開通
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* 底部原生 App 感導覽列 */}
-      <nav className="fixed right-0 bottom-0 left-0 z-30 mx-auto max-w-md border-t border-black/10 bg-white/95 px-6 py-2.5 backdrop-blur-md">
-        <div className="grid grid-cols-2 gap-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab('words')}
-            className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1 text-[11px] font-bold transition ${
-              activeTab === 'words' ? theme.navActive : 'text-[#8C8173]'
-            }`}
-          >
-            <BookOpen size={18} className={activeTab === 'words' ? theme.navIcon : 'text-[#A69B8D]'} />
-            <span>{country.name}單字卡</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('guide')}
-            className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1 text-[11px] font-bold transition ${
-              activeTab === 'guide' ? theme.navActive : 'text-[#8C8173]'
-            }`}
-          >
-            <Compass size={18} className={activeTab === 'guide' ? theme.navIcon : 'text-[#A69B8D]'} />
-            <span>禁忌與行前</span>
-          </button>
-        </div>
-      </nav>
-
-      {toast ? (
-        <div className={`fixed bottom-18 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-medium shadow-lg ${theme.toastBg}`}>
-          {toast}
-        </div>
-      ) : null}
-    </div>
-  )
-}
+                          className
