@@ -5,7 +5,6 @@ import {
   Compass,
   Crown,
   ExternalLink,
-  KeyRound,
   Lock,
   Luggage,
   Maximize2,
@@ -17,7 +16,6 @@ import {
   Sparkles,
   Star,
   Trash2,
-  Unlock,
   Volume2,
   X,
 } from 'lucide-react'
@@ -29,8 +27,6 @@ import {
   purchaseLifetimePro,
   restoreProPurchases,
 } from './services/purchaseService.js'
-
-const VALID_PROMO_CODES = ['ASIAGO888', 'ASIAGO2027', 'VIP888']
 
 const STORAGE_COUNTRY = 'asiago_active_country_v1'
 const STORAGE_PRO = 'asiago_is_pro_v1'
@@ -105,7 +101,6 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false)
   const [showPaywall, setShowPaywall] = useState(false)
   const [isPurchasing, setIsPurchasing] = useState(false)
-  const [promoInput, setPromoInput] = useState('')
   const [bigCardItem, setBigCardItem] = useState(null)
   const [failedImages, setFailedImages] = useState({})
   const [toast, setToast] = useState('')
@@ -339,19 +334,6 @@ export default function App() {
       notify(result.message)
     } finally {
       setIsPurchasing(false)
-    }
-  }
-
-  function handleUnlockPromo(e) {
-    e.preventDefault()
-    const code = promoInput.trim().toUpperCase()
-    if (VALID_PROMO_CODES.includes(code)) {
-      setIsPro(true)
-      setShowPaywall(false)
-      setPromoInput('')
-      notify('🎉 開通成功！已解鎖三國全部詞庫與大圖點餐')
-    } else {
-      notify('開通碼不正確，請重新確認')
     }
   }
 
@@ -591,19 +573,7 @@ export default function App() {
                 >
                   解鎖全亞洲詞庫
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPro(false)
-                    notify('已切換回免費體驗視角（測試用）')
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] text-[#6B6256] ring-1 ring-black/10"
-                >
-                  <RotateCcw size={9} />
-                  切換免費視角
-                </button>
-              )}
+              ) : null}
             </div>
 
             {filteredWords.length === 0 ? (
@@ -899,7 +869,7 @@ export default function App() {
         </div>
       ) : null}
 
-      {/* AsiaGo Pro 付費解鎖視窗（已串接 Apple / Google 內購與恢復購買） */}
+      {/* AsiaGo Pro 付費解鎖視窗（正式上架純淨版） */}
       {showPaywall ? (
         <div
           onClick={() => setShowPaywall(false)}
@@ -957,28 +927,6 @@ export default function App() {
                 <RotateCcw size={13} />
                 恢復購買（已購用戶點此還原）
               </button>
-
-              <form onSubmit={handleUnlockPromo} className="border-t border-black/10 pt-3">
-                <label className="flex items-center gap-1 text-[11px] font-bold text-[#6B6256]">
-                  <KeyRound size={12} />
-                  輸入VIP兌換開通碼
-                </label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value)}
-                    placeholder="輸入開通密碼"
-                    className="flex-1 rounded-xl border border-black/15 bg-white px-3 py-2 text-xs uppercase outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1 rounded-xl bg-[#1E2933] px-3.5 py-2 text-xs font-bold text-white"
-                  >
-                    <Unlock size={12} />
-                    開通
-                  </button>
-                </div>
-              </form>
             </div>
           </div>
         </div>
